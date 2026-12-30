@@ -39,6 +39,34 @@ What makes them, going by all 101:
 | Leave it out with [`@assume.view`](decorators.md#assumeview) | It doesn't affect any rule |
 | Fewer values, or [`@assume.max_calls`](decorators.md#assumemax_calls) | No single variable is responsible |
 
+## A rule fails at the start, though it holds
+
+A rule marked `@invariant` has to return `True`. One that only has an `assert` returns `None`, which counts as false:
+
+```python
+# no_return.py
+from pyv import invariant
+
+x = 0
+
+
+def go():
+    global x
+    x = 1
+
+
+@invariant
+def small():
+    assert x < 5
+```
+
+```text
+$ pyv no_return.py
+Violation: small is violated (after 0 steps)
+```
+
+Write `return x < 5`, or add `return True` after the `assert`.
+
 ## A model passes unexpectedly
 
 | Sign | Cause |

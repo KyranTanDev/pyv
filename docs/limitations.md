@@ -29,14 +29,15 @@ were used. It is not a proof for all inputs.
 
 - **Databases, networks and other services.** They need a [stand-in](outside-services.md).
 - **Writing files and starting processes** with `multiprocessing`. The check stops. `subprocess` is not
-  intercepted, and the command runs each time.
+  intercepted, and the command runs each time, which gives [a way to check code that writes files](finding-bugs.md#code-that-writes-files).
 - **Python versions** other than 3.13, 3.14 and 3.15.
 
 ## Resources
 
 - Every state is kept in memory.
 - Models with `async` actions use one core.
-- On Windows, the search uses one core and calls have no time limit.
+- On Windows, the search uses one core and calls have no time limit. A step that starts programs with `asyncio` fails
+  there, since pyv uses an event loop that can't.
 
 Models are executed as ordinary Python, with the permissions of the current user. Check only trusted files.
 

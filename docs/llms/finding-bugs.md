@@ -1,7 +1,7 @@
 # Finding bugs in a library
 
 A procedure for finding bugs in an existing library or module with pyv. It comes from several rounds
-that found about 75 bugs in open-source libraries and CPython's standard library. Counts and times
+that found more than 100 bugs in open-source libraries and CPython's standard library. Counts and times
 below are from those models, run with `--workers 1`.
 
 Read first: [Getting started](getting-started.md), [Search size](search-size.md) and, for the area,
@@ -17,6 +17,7 @@ Read first: [Getting started](getting-started.md), [Search size](search-size.md)
    finished; a lookup by `==`, `repr` or `id`; `>=` against a documented maximum; a cache or counter
    made once and shared; a method inherited from a base class that doesn't know a new field; an
    `except` narrower or wider than what can be raised.
+   Or skip this step on purpose: see [Rules before code](#rules-before-code).
 3. **Pick one promise and one model shape** from the table below.
 4. **Run it small:** `pyv model.py --workers 1 --max-states 50000 --max-time 60`.
 5. **Violation:** go to [Confirming](#confirming). `--keep-going` looks past it for others.
@@ -25,6 +26,27 @@ Read first: [Getting started](getting-started.md), [Search size](search-size.md)
    once, then go to the next promise.
 7. **Exit status 2, or no end:** nothing was established. Shrink the model ([order
    below](#when-a-search-is-too-large)).
+
+## Rules before code
+
+In one round the rules and values came from the documentation, and the source was opened only after a violation, with a
+few exceptions. It gave 42 bugs in CPython, pip and the packaging tools. Use it when a library is large, well
+tested, or tempts you to model what you have just read.
+
+1. Write in a file, before the model: the rule, the sentence it comes from, the values, the time. Note there anything
+   you already suspect or remember from the issue tracker.
+2. Choose values by kind, not by what the code looks like:
+   - size: 0, 1, 2, one past a limit
+   - text: `""`, space, line break, quote, trailing backslash, `é`, other case, path with a space
+   - encodings: UTF-8, and one with a codec of its own such as `shift_jis`
+   - repeats: twice the same, equal but different, one inside another of its kind
+   - use: the same object again, after an error, after close
+3. Run. On a violation, suspect your reference first: most first violations were faults in the model.
+4. Leave out what you understood by its exact values, and run again until the model passes or the time is up.
+5. Break the library in a copy. The model must fail.
+
+Rules that found most: read back what was saved; one tool accepts what the other wrote; two routes to one result agree;
+a reused object behaves like a new one; sibling options treat the same case alike.
 
 ## Which model to write
 
@@ -36,6 +58,7 @@ Read first: [Getting started](getting-started.md), [Search size](search-size.md)
 | Objects made during the run that can't be state (a checked-out connection) | One action whose parameters are the whole history | [History](#history) |
 | `async` code | Real tasks inside one action, a parameter for the moment of the cancel | [Cancel](#cancel) |
 | Calls to a database or service | `pyv.environment` on a stand-in, `--max-faults 1` | [Async](async.md#stand-ins-for-the-outside-world) |
+| Code that writes files, or a command-line tool | One action that sends its input to another process | [Files](#files) |
 | Thread-safe class | Copy of the library, two threads started and joined in one action | [Threads](#threads) |
 | Expiry, rate limits, schedules | The time as a variable, moved on by an action | [Time](#time) |
 | Client and server, sender and receiver | Both in one model, the bytes between them as state | [Two ends](#two-ends) |
@@ -76,6 +99,10 @@ In this order:
    only what no rule or later call reads.
 8. For threads, two of them, less work in each, and then `--max-switches 1`. Orders with one switch
    are tried early without it, so what it shortens most is a pass.
+9. Put one-shot actions in a file without state variables. Beside one, they are tried again from every state.
+10. Fewer starting values. 300 of them used up the time before the third call.
+11. Give up on a copied `ThreadPoolExecutor` or `multiprocessing.pool`: one job didn't finish in 80 s. Model the code that uses
+    it, with two threads of your own.
 
 | Model | Limits | Size | Result |
 | --- | --- | --- | --- |
@@ -246,6 +273,39 @@ def two_calls():
 - The clock stands still, except when a wait with a time limit runs out, or at a sleep before any thread is started: see
   [Limitations](limitations.md#outside-your-program).
 
+### Files
+
+pyv stops at a write. `subprocess` isn't stopped, so do the writing there, in a new folder for each call:
+
+```python
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Literal
+
+SCRIPT = Path(__file__).with_name("run.py")  # reads the input as JSON, works in a TemporaryDirectory, prints JSON
+
+
+def _run(given):
+    command = [sys.executable, str(SCRIPT)]
+    done = subprocess.run(command, input=json.dumps(given), capture_output=True, text=True, check=True)
+    return json.loads(done.stdout)
+
+
+def save_then_load(name: Literal["a", "é", "a b"], text: Literal["", "x", "x\ny"]):
+    assert _run({name: text}) == {name: text}
+```
+
+- The other process must start from nothing and leave nothing: pyv makes a call again to see that it repeats, and undoes nothing
+  outside itself.
+- Catch the library's exceptions in `run.py` and send them back as text. An error of the script itself must stay an error:
+  `check=True`.
+- For several calls, keep the list of calls as state ([Replay](#replay)) and send the whole list.
+- A new process costs about 0.05 s. Above some thousands of calls, keep one running, and remember its answers by input.
+- A slow tool can pass the limit of 10 s for a call: `--call-timeout 60`.
+- `notebook_model.py` in [the guide](../finding-bugs.md#code-that-writes-files) is a whole example.
+
 ### Time
 
 ```python
@@ -353,7 +413,11 @@ rare it is, and whether reading or pyv came first.
 ## What not to claim
 
 - **"No bugs" from a pass.** Say what was covered: "2 threads, one call each, at most 1 switch".
-- **Anything from exit status 2**, or from a run you stopped. The rest was not searched.
+- **Anything from exit status 2**, or from a run you stopped. The rest was not searched. "1 state, 0 steps deep" there means that
+  the first calls hadn't all been made.
+- **The number of calls as coverage**, when the action returns early for some values. Those are counted too.
+- **That only pyv could find it**, when one call shows it. A loop over the same values would too. Say so. pyv adds most
+  where the order of calls, tasks or threads decides.
 - **A pass of a model that has never failed.** Break the code first. The first models of
   `asyncio.Barrier`, `asyncio.Semaphore` and pyrate-limiter's bucket passed with the library broken
   on purpose.

@@ -1,7 +1,7 @@
 # Finding bugs in libraries
 
 pyv has been used in several rounds to look for bugs in open-source libraries and in CPython's standard
-library. About 75 were found. This page describes the methods that found them, and how each search was
+library. More than 100 were found. This page describes the methods that found them, and how each search was
 kept small enough to finish.
 
 [Modelling existing code](checking-real-code.md) covers the structure of a model and the choice of its
@@ -34,6 +34,26 @@ These general rules apply to most libraries, and found many of the bugs:
 - What is taken is given back, whoever is cancelled.
 - Splitting the input into pieces doesn't change the result.
 - Two objects made separately don't affect each other.
+- What is saved can be read back, and what one command writes, the next one accepts.
+- Two ways to ask for the same thing give the same answer: an option and a setting, `get` and `get_many`.
+- An object that is used again behaves as it did the first time.
+
+These rules need no knowledge of the code. In the last round the rules were written from the documentation,
+**before reading the code**. That round found 42 more bugs, in CPython, pip and the tools around it.
+
+## Which values to try
+
+Ordinary values were enough for most of those bugs:
+
+| Kind | Values |
+| --- | --- |
+| Size | Nothing, one, two, and one more than a limit |
+| Text | `""`, a space, a line break, a quote, a backslash at the end, `é`, a name that differs only in case |
+| Encoding | UTF-8 and one that Python handles in separate code, such as `shift_jis` |
+| Numbers | `0`, `-0.0`, a negative one, one just past a limit |
+| Repeats | The same value twice, and two equal values such as `1` and `True` |
+| Structure | One thing inside another of the same kind |
+| Use | The same object again, after an error and after it is closed |
 
 ## Keeping the search small
 
@@ -324,6 +344,76 @@ Where it happened:
 After `peek`, `read(1)` returns two items. Every list of calls is a separate state, so `LIMIT` has to
 stay at about 3 or 4.
 
+### Code that writes files
+
+pyv stops at a call that writes a file, since it can't undo one. Let another process do the writing, in a new
+folder each time, and check what it gives back:
+
+```python
+# notebook.py
+def save(path, notes):
+    path.write_text("".join(f"{name}={text}\n" for name, text in notes.items()))
+
+
+def load(path):
+    return dict(line.split("=", 1) for line in path.read_text().splitlines())
+```
+
+```python
+# notebook_run.py
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+import notebook
+
+notes = json.load(sys.stdin)
+with tempfile.TemporaryDirectory() as folder:
+    path = Path(folder) / "notes"
+    try:
+        notebook.save(path, notes)
+        result = notebook.load(path)
+    except Exception as error:
+        result = repr(error)
+print(json.dumps(result))
+```
+
+```python
+# notebook_model.py
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Literal
+
+SCRIPT = Path(__file__).with_name("notebook_run.py")
+
+
+def _saved_and_loaded(notes):
+    command = [sys.executable, str(SCRIPT)]
+    done = subprocess.run(command, input=json.dumps(notes), capture_output=True, text=True, check=True)
+    return json.loads(done.stdout)
+
+
+def save_then_load(name: Literal["a", "é", "a b"], text: Literal["", "x", "x y", "x\ny"]):
+    notes = {name: text, "last": "z"}
+    got = _saved_and_loaded(notes)
+    assert got == notes
+```
+
+```text
+$ pyv notebook_model.py
+Violation: save_then_load('a', 'x\ny') raised AssertionError (after 1 step)
+```
+
+A note that holds a line break is written as two lines. pyv doesn't undo what the other process does, so it must leave
+nothing behind. To check several calls in a row, keep the list of calls as state, as in the example before this one, and
+send the whole list.
+
+Each call starts a Python process, which takes about 0.05 seconds. For thousands of calls, keep one process running and
+send it one line at a time.
+
 ### A race inside a library
 
 pyv switches threads only in the project's own files. To look inside an installed package, name it:
@@ -398,6 +488,16 @@ and is taken for a refused call: run a copy with `--crashes`.
 | Two things in one step | Two inputs in one call, not in two | 2 of 7 values | **CPython `http.cookiejar`:** a cookie set and deleted in one response survives |
 | State shared by mistake | Two objects from the same source, used in turn | 2 objects | **reactivex:** one `replay()` operator mixes two sources<br>**injector:** `threadlocal` confuses classes with the same `repr` |
 
+## When it passes, or doesn't finish
+
+- **Break a copy of the library on purpose, within the limits of the model.** One model of a list didn't notice a broken
+  `insert`, since it never tried it on a list of two or more. The limit was raised, and it did.
+- **A search that ran out of time says nothing**, also when it shows no violation. "1 state, 0 steps deep" means that it was
+  still in the first calls.
+- **Leave out a known failure narrowly**, by its exact values, and run again. `--keep-going` leaves out the whole action, and
+  with it the other failures of that action.
+- **Many starting values cost depth.** With 300 of them, the search ran out of time before the third call. Split the model.
+
 ## What the limits hid
 
 A pass covers only what was searched. In these cases one limit or setting decided the result:
@@ -414,7 +514,8 @@ pyrate-limiter's bucket all passed with the library broken on purpose, and had t
 
 ## Confirming a violation
 
-A violation can also come from the model. Before calling it a bug in the library:
+A violation can also come from the model, and the first one often does: a wrong reference, or a rule that promises more than
+the documentation. Before calling it a bug in the library:
 
 1. **Repeat it in a plain Python script**, with public calls only and the installed package.
 2. **Look for the reason it is allowed.** It may be documented, intended, or misuse.
