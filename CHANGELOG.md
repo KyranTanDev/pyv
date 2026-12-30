@@ -1,9 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- On Windows, a step that calls `subprocess.run` with pipes no longer hangs.
-
 ## 0.1.0
 
 The first release.
@@ -23,6 +19,7 @@ The first release.
 - Orders of threads with one switch are tried early, so most races are found soon.
 - A note names an action that other functions of the file use, which may be meant as a helper.
 - `asyncio.run` in an action that is not `async` works with threads and timers.
+- `subprocess.run` works in a step on every system, also where Python reads its pipes in threads (Windows).
 - `--keep-going` reports each rule and action that fails, not only the first.
 - A pass that may rest on the order of a set of strings says which hash seed it was found with.
 - A call that changes an object pyv can't copy stops the run. Where pyv can't see that, the result says so.
