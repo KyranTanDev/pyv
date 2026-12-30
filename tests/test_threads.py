@@ -2360,3 +2360,41 @@ def test_a_loop_of_a_daemon_thread_can_not_be_used_by_a_later_step(model):
         """
     with pytest.raises(PyvUnsupportedError, match="event loop that a daemon thread of an earlier step ran"):
         check(model(source))
+
+
+@pytest.mark.parametrize("kind", ["def", "async def"])
+def test_the_threads_of_a_subprocess_run_as_they_are(model, kind):
+    # On Windows `subprocess.run` reads and writes the pipes in threads. Pipes stand in for the process here, on any system.
+    source = f"""
+        import os, threading
+        def _reads(fd, found):
+            with open(fd, "rb") as end: found.append(end.read())
+        def _writes(fd):
+            with open(fd, "wb") as end: end.write(b"hello")
+        _reads.__module__ = _writes.__module__ = "subprocess"
+        def _run():
+            out, given = os.pipe()
+            found = []
+            reader = threading.Thread(target=_reads, args=(out, found), daemon=True)
+            reader.start()
+            writer = threading.Thread(target=_writes, args=(given,), daemon=True)
+            writer.start()
+            writer.join(5)
+            assert not writer.is_alive()
+            reader.join(5)
+            assert not reader.is_alive()
+            return found[0]
+        {kind} go():
+            assert _run() == b"hello"
+        """
+    assert check(model(source), call_timeout=20).ok
+    if kind == "def":
+        beside = """
+        def two():
+            seen = []
+            threads = [threading.Thread(target=lambda: seen.append(_run())) for _ in range(2)]
+            for thread in threads: thread.start()
+            for thread in threads: thread.join()
+            assert seen == [b"hello"] * 2
+        """
+        assert check(model(source + beside), max_switches=1, call_timeout=20).ok

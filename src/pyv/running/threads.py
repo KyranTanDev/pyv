@@ -2854,6 +2854,10 @@ def _settle(thread: threading.Thread) -> None:
 
 def _start(self: threading.Thread) -> None:
     global _needed
+    if getattr(getattr(self, "_target", None), "__module__", None) == "subprocess":
+        # On Windows these carry the pipes of a process. They wait for it, where no turn can end,
+        # and touch nothing else, so they run beside the threads that take turns.
+        return _start_beside(self)
     me = _me()
     if me is None:
         if _QUICK is not None and _QUICK == _ident():
@@ -2905,6 +2909,17 @@ def _start(self: threading.Thread) -> None:
     finally:
         me.raw -= 1
     scheduler.started.append(self)
+
+
+def _start_beside(self: threading.Thread) -> None:
+    me = _me()
+    if me is None:
+        return _real_start(self)
+    me.raw += 1
+    try:
+        _real_start(self)
+    finally:
+        me.raw -= 1
 
 
 def _join(self: threading.Thread, timeout: float | None = None) -> None:

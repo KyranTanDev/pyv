@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- On Windows, a step that calls `subprocess.run` with pipes no longer hangs.
+
 ## 0.1.0
 
 The first release.
