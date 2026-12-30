@@ -1,0 +1,9 @@
+__pycache__/
+.venv/
+.pytest_cache/
+*.states.html
+.DS_Store
+dist/
+site/
+# Drafts, not part of the project.
+bug-reports/

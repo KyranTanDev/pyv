@@ -1,0 +1,66 @@
+[project]
+name = "pyv-model"
+dynamic = ["version"]
+description = "Formal verification in plain Python"
+readme = "README.md"
+requires-python = ">=3.13,<3.16"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Kyran Tan" }]
+keywords = ["model checking", "formal verification", "concurrency", "asyncio", "testing"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/KyranTanDev/pyv"
+Documentation = "https://github.com/KyranTanDev/pyv/tree/main/docs"
+Changelog = "https://github.com/KyranTanDev/pyv/blob/main/CHANGELOG.md"
+Issues = "https://github.com/KyranTanDev/pyv/issues"
+
+[project.scripts]
+pyv = "pyv.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.9"]
+docs = ["mkdocs-material>=9.5"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/pyv/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pyv"]
+
+# Only what is listed is shipped, so a file left lying in the folder never is.
+[tool.hatch.build.targets.sdist]
+only-include = ["src/pyv", "tests", "examples", "docs", "playground.py", "mkdocs.yml", "docs_hook.py", "CHANGELOG.md", "LICENSE", "README.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# A test that hangs ends the run and shows where it is, on any system.
+faulthandler_timeout = 180
+faulthandler_exit_on_timeout = true
+
+[tool.ruff]
+line-length = 160
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["F", "E9", "B006", "UP033"]

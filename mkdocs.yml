@@ -1,0 +1,40 @@
+site_name: pyv
+site_description: Formal verification in plain Python
+repo_url: https://github.com/KyranTanDev/pyv
+theme:
+  name: material
+  features: [navigation.sections, content.code.copy]
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.highlight
+  - pymdownx.superfences
+strict: true
+validation:
+  links: { anchors: warn, not_found: warn }
+# docs/llms.txt and docs/llms/ are for AI agents: built with the site, and left out of its menu.
+not_in_nav: llms/
+hooks: [docs_hook.py]
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Guide:
+      - writing-models.md
+      - decorators.md
+      - async-and-threads.md
+      - outside-services.md
+      - checking-real-code.md
+      - finding-bugs.md
+  - Running it:
+      - command-line.md
+      - python-api.md
+      - troubleshooting.md
+  - About:
+      - limitations.md
+      - how-it-works.md

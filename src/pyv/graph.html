@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  :root {
+    --page: #f6f5f1; --card: #ffffff; --ink: #1d1c1a; --soft: #6b6862; --line: #dcd9d1;
+    --node: #ffffff; --node-line: #8d8a83; --accent: #2f6fde; --bad: #c9372c; --bad-soft: #fbe9e7;
+    --good: #2e7d4f; --good-soft: #e6f3ea; --dim: 0.12;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #17171a; --card: #202024; --ink: #ecebe7; --soft: #9b9a94; --line: #34343a;
+      --node: #26262b; --node-line: #7c7b76; --accent: #6ea2ff; --bad: #ff7b6e; --bad-soft: #3a1f1d;
+      --good: #6cc48f; --good-soft: #1b2e23; --dim: 0.16;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid; grid-template-rows: auto 1fr; background: var(--page); color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+  header { padding: 14px 20px 12px; border-bottom: 1px solid var(--line); background: var(--card); }
+  header h1 { margin: 0; font-size: 16px; font-weight: 650; }
+  header .counts { color: var(--soft); margin-left: 10px; font-weight: 400; font-size: 13px; }
+  .verdict {
+    margin-top: 10px; padding: 9px 12px; border-radius: 8px; display: flex; gap: 12px;
+    align-items: center; flex-wrap: wrap;
+  }
+  .verdict.bad { background: var(--bad-soft); border: 1px solid var(--bad); }
+  .verdict.good { background: var(--good-soft); border: 1px solid var(--good); }
+  .verdict strong { font-weight: 650; }
+  .verdict .grow { flex: 1 1 320px; min-width: 0; overflow-wrap: anywhere; }
+  button {
+    font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 10px; cursor: pointer;
+  }
+  button:hover { border-color: var(--soft); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  main { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; grid-template-rows: 55vh auto; } }
+  .stage { position: relative; min-height: 0; overflow: hidden; }
+  svg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  svg.dragging { cursor: grabbing; }
+  .tools { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; }
+  .legend {
+    position: absolute; left: 14px; top: 12px; display: flex; flex-wrap: wrap; gap: 6px; max-width: 70%;
+  }
+  .legend button { display: flex; align-items: center; gap: 6px; padding: 3px 9px; }
+  .legend button.off { opacity: 0.45; text-decoration: line-through; }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  aside {
+    border-left: 1px solid var(--line); background: var(--card); padding: 16px 18px; overflow: auto;
+    min-height: 0;
+  }
+  aside h2 { margin: 0 0 2px; font-size: 15px; }
+  aside h3 {
+    margin: 18px 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--soft); font-weight: 600;
+  }
+  aside p { margin: 0; color: var(--soft); }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 3px 0; vertical-align: top; }
+  td:first-child { color: var(--soft); padding-right: 12px; white-space: nowrap; }
+  td.changed { color: var(--accent); font-weight: 650; }
+  ol, ul { margin: 0; padding-left: 20px; }
+  li { margin: 2px 0; }
+  a.jump { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--soft); cursor: pointer; }
+  a.jump:hover { color: var(--accent); border-color: var(--accent); }
+
+  .edge { fill: none; stroke-width: 1.6; opacity: 0.8; }
+  svg.busy .edge { opacity: 0.4; stroke-width: 1.2; }
+  .edge.hidden, .edge-label.hidden { display: none; }
+  .same { display: none; }
+  svg.show-same .same { display: inline; }
+  .edge.same { stroke-dasharray: 3 3; }
+  .legend .plain { margin-left: 8px; }
+  .legend .plain.on { border-color: var(--accent); color: var(--accent); }
+  .edge-label {
+    font-size: 10.5px; fill: var(--soft); text-anchor: middle; dominant-baseline: central;
+    paint-order: stroke; stroke: var(--page); stroke-width: 5px; stroke-linejoin: round;
+  }
+  .edge-label.crowded { display: none; }
+  .edge-label.crowded.on-path { display: inline; }
+  .edge-label.on-path { fill: var(--ink); font-weight: 600; }
+  .node { cursor: pointer; }
+  .node .shape { fill: var(--node); stroke: var(--node-line); stroke-width: 1.5; }
+  .node text { font-size: 10px; fill: var(--ink); pointer-events: none; dominant-baseline: central; }
+  .node .number { text-anchor: middle; }
+  .node .line { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11px; }
+  .node .line .name { fill: var(--soft); }
+  .node .line .changed { fill: var(--accent); font-weight: 700; }
+  .node .badge { fill: var(--node-line); }
+  .node .badge-text { fill: var(--card); font-size: 9.5px; font-weight: 700; text-anchor: middle; }
+  .node .caption {
+    font-size: 10.5px; fill: var(--soft); text-anchor: middle;
+    paint-order: stroke; stroke: var(--page); stroke-width: 4px;
+  }
+  .node.start .shape { stroke-width: 3; }
+  .node.on-trace .shape { stroke: var(--bad); stroke-width: 2.5; }
+  .node.on-trace .badge { fill: var(--bad); }
+  .node.failed .shape { fill: var(--bad-soft); stroke: var(--bad); stroke-width: 3; }
+  .node.failed .cross { fill: var(--bad); font-size: 14px; font-weight: 700; text-anchor: middle; }
+  .node.selected .shape { stroke: var(--accent); stroke-width: 3.5; }
+  .node.selected .badge { fill: var(--accent); }
+  .edge.on-trace { stroke: var(--bad) !important; stroke-width: 3; opacity: 1 !important; }
+  .edge.on-loop { stroke: var(--bad) !important; stroke-width: 3; opacity: 1 !important; stroke-dasharray: 7 5; }
+  .edge.on-path { stroke-width: 3; opacity: 1 !important; }
+  svg.focus .edge:not(.on-path):not(.on-trace):not(.on-loop) { opacity: var(--dim); }
+  svg.focus .edge-label:not(.on-path) { opacity: 0.2; }
+  .ghost-edge { stroke: var(--bad); stroke-width: 3; stroke-dasharray: 4 4; fill: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span id="name"></span><span class="counts" id="counts"></span></h1>
+  <div class="verdict" id="verdict"></div>
+</header>
+<main>
+  <div class="stage">
+    <svg id="canvas" role="img" aria-label="States and the steps between them">
+      <defs id="defs"></defs>
+      <g id="world"><g id="edges"></g><g id="nodes"></g><g id="labels"></g></g>
+    </svg>
+    <div class="legend" id="legend"></div>
+    <div class="tools">
+      <button id="fit" title="Show everything">Fit</button>
+      <button id="zoom-in" title="Zoom in">+</button>
+      <button id="zoom-out" title="Zoom out">−</button>
+    </div>
+  </div>
+  <aside id="panel"></aside>
+</main>
+<script>
+const data = __DATA__;
+const SVG = "http://www.w3.org/2000/svg";
+const COLORS = ["#2f6fde", "#d9822b", "#2a9d8f", "#c2409a", "#7a5cd6", "#6a961f", "#d14b4b", "#3d8fb3"];
+const canvas = document.getElementById("canvas");
+const nodes = data.nodes;
+const make = (name, attributes = {}, parent) => {
+  const element = document.createElementNS(SVG, name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  if (parent) parent.appendChild(element);
+  return element;
+};
+const html = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const clip = (text, most) => (text.length > most ? text.slice(0, most - 1) + "…" : text);
+const colorOf = (action) => COLORS[data.actions.indexOf(action) % COLORS.length];
+const pairKey = (a, b) => a + ">" + b;
+
+// Sizes. A small model is drawn as cards that list every variable; a large one as dots.
+const rows = {};
+nodes.forEach((node) => (rows[node.depth] ||= []).push(node));
+const widest = Math.max(...Object.values(rows).map((row) => row.length));
+const CARDS = nodes.length <= 40 && data.variables.length <= 6 && widest <= 6;
+const RADIUS = 14, LINE = 15, CARD_W = 236, CARD_H = data.variables.length * LINE + 14;
+if (CARDS) {
+  for (const row of Object.values(rows)) {
+    row.sort((a, b) => a.x - b.x);
+    row.forEach((node, index) => {
+      node.x = (index - (row.length - 1) / 2) * (CARD_W + 60);
+      node.y = node.depth * (CARD_H + 120);
+    });
+  }
+}
+const reach = {};
+nodes.forEach((node) => {
+  node.round = !CARDS;
+  node.hw = CARDS ? CARD_W / 2 : RADIUS;
+  node.hh = CARDS ? CARD_H / 2 : RADIUS;
+  reach[node.depth] = Math.max(reach[node.depth] || 0, Math.abs(node.x) + node.hw);
+});
+
+// The failing run, as places in the drawing. Its last step may reach a state that was never
+// kept, which is drawn as an extra node.
+const violation = data.violation;
+const trace = violation ? violation.trace : [];
+const loop = violation && violation.loop ? violation.loop : [];
+let ghost = null;
+if (violation && trace.length && trace[trace.length - 1].node === null) {
+  const from = [...trace].reverse().find((step) => step.node !== null);
+  const anchor = from ? nodes[from.node] : { x: 0, y: -120, hw: RADIUS, hh: RADIUS };
+  ghost = {
+    x: anchor.x + anchor.hw + 50, y: anchor.y + anchor.hh + 60, hw: RADIUS, hh: RADIUS, round: true,
+    from: from ? from.node : null, step: trace[trace.length - 1],
+  };
+}
+const marked = (steps, start) => {
+  const keys = new Set();
+  let previous = start;
+  for (const step of steps) {
+    if (step.node === null) continue;
+    if (previous !== null) keys.add(pairKey(previous, step.node) + "|" + step.label);
+    previous = step.node;
+  }
+  return keys;
+};
+const traceEdges = marked(trace, null);
+const lastOnTrace = [...trace].reverse().find((step) => step.node !== null);
+const loopEdges = marked(loop, lastOnTrace ? lastOnTrace.node : null);
+const traceNodes = new Set(trace.concat(loop).filter((step) => step.node !== null).map((step) => step.node));
+
+// Header
+document.getElementById("name").textContent = data.name;
+const shown = nodes.length < data.states ? `, the first ${nodes.length.toLocaleString()} drawn` : "";
+document.getElementById("counts").textContent =
+  `${data.states.toLocaleString()} states${shown} · ${data.edges.filter((edge) => !edge.same).length.toLocaleString()} steps between them`;
+const verdict = document.getElementById("verdict");
+let cursor = -1;
+if (violation) {
+  verdict.className = "verdict bad";
+  verdict.innerHTML =
+    `<div class="grow"><strong>Violation.</strong> ${html(violation.message)}</div>` +
+    `<button id="previous">‹ Back</button><span id="position" class="mono"></span><button id="next">Step ›</button>`;
+} else {
+  verdict.className = "verdict good";
+  const checked = data.checked.length ? ": " + data.checked.map(html).join(", ") : "";
+  verdict.innerHTML = `<div class="grow"><strong>No violations found</strong>${checked}</div>`;
+}
+
+// Arrows. Calls between the same two states share one arrow.
+const defs = document.getElementById("defs");
+const arrow = (id, color) => {
+  const marker = make("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6.5, markerHeight: 6.5, orient: "auto-start-reverse" }, defs);
+  make("path", { d: "M0,0 L10,5 L0,10 z", fill: color }, marker);
+};
+data.actions.forEach((action, index) => arrow("arrow-" + index, colorOf(action)));
+arrow("arrow-mixed", "var(--soft)");
+arrow("arrow-bad", "var(--bad)");
+
+const links = [], pairs = {};
+for (const edge of data.edges) {
+  const key = pairKey(edge.from, edge.to);
+  if (!pairs[key]) links.push((pairs[key] = { from: edge.from, to: edge.to, edges: [] }));
+  pairs[key].edges.push(edge);
+}
+for (const link of links) {
+  link.actions = [...new Set(link.edges.map((edge) => edge.action))];
+  link.keys = link.edges.map((edge) => pairKey(edge.from, edge.to) + "|" + edge.label);
+  link.name = link.edges.length === 1 ? clip(link.edges[0].label, 30)
+    : link.actions.length === 1 ? `${link.actions[0]}(…) ×${link.edges.length}`
+    : `${link.edges.length} calls`;
+  link.span = Math.abs(nodes[link.to].depth - nodes[link.from].depth);
+  link.same = link.from === link.to;
+}
+const moving = links.filter((link) => !link.same).length;
+
+// A point on a node's outline, in the direction of another point.
+const edgeOf = (node, toward) => {
+  const dx = toward.x - node.x, dy = toward.y - node.y;
+  if (!dx && !dy) return { x: node.x, y: node.y };
+  const scale = node.round ? node.hw / Math.hypot(dx, dy)
+    : Math.min(node.hw / Math.abs(dx || 1e-9), node.hh / Math.abs(dy || 1e-9));
+  return { x: node.x + dx * scale, y: node.y + dy * scale };
+};
+// Arrows that go back up are taken round the outside of the drawing when there are few enough.
+const OUTSIDE = CARDS && moving <= 60;
+const lanes = { 1: 0, "-1": 0 }, ports = {};
+const port = (node, index, side) => {
+  const used = (ports[index + ":" + side] = (ports[index + ":" + side] ?? -1) + 1);
+  const shift = node.round ? 0 : Math.max(4 - node.hh, Math.min(node.hh - 4, [0, -9, 9, -18, 18][used % 5]));
+  return { x: node.x + side * node.hw, y: node.y + shift };
+};
+// A line through some points, with its corners rounded off.
+const rounded = (points, radius = 14) => {
+  let d = `M${points[0].x},${points[0].y}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const corner = points[i];
+    const near = (other) => {
+      const length = Math.hypot(other.x - corner.x, other.y - corner.y) || 1, by = Math.min(radius, length / 2);
+      return { x: corner.x + ((other.x - corner.x) / length) * by, y: corner.y + ((other.y - corner.y) / length) * by };
+    };
+    const into = near(points[i - 1]), out = near(points[i + 1]);
+    d += ` L${into.x},${into.y} Q${corner.x},${corner.y} ${out.x},${out.y}`;
+  }
+  const last = points[points.length - 1];
+  return d + ` L${last.x},${last.y}`;
+};
+function route(link) {
+  const a = nodes[link.from], b = nodes[link.to];
+  if (link.from === link.to) {
+    // A loop above the state's right-hand corner, clear of the arrows down its sides.
+    const right = a.x + (a.round ? 7 : a.hw - 12), left = right - (a.round ? 14 : 30), top = a.y - a.hh;
+    return `M${left},${top} C${left - 14},${top - 44} ${right + 14},${top - 44} ${right},${top}`;
+  }
+  if (b.depth === a.depth + 1) {
+    const start = edgeOf(a, b), end = edgeOf(b, a);
+    return `M${start.x},${start.y} L${end.x},${end.y}`;
+  }
+  if (b.depth === a.depth) {
+    const length = Math.abs(b.x - a.x);
+    const next = length <= (CARDS ? CARD_W + 61 : 160);
+    const control = { x: (a.x + b.x) / 2, y: a.y + (b.x > a.x ? -1 : 1) * (2 * (next ? 18 : a.hh + 18) + length * 0.05) };
+    const start = edgeOf(a, control), end = edgeOf(b, control);
+    return `M${start.x},${start.y} Q${control.x},${control.y} ${end.x},${end.y}`;
+  }
+  if (OUTSIDE) {
+    const side = Math.sign(a.x + b.x) || (lanes[1] <= lanes[-1] ? 1 : -1);
+    let far = 0;
+    for (let depth = Math.min(a.depth, b.depth); depth <= Math.max(a.depth, b.depth); depth++) far = Math.max(far, reach[depth] || 0);
+    const lane = lanes[side]++;
+    const outer = side * (far + 34 + lane * 18);
+    // A state with another beside it on that side is left from above, and entered from below.
+    const blocked = (node) => nodes.some((other) => other.depth === node.depth && side * (other.x - node.x) > 0);
+    const points = [];
+    if (blocked(a)) {
+      const x = a.x + (a.round ? 0 : side * a.hw * 0.55), gap = a.y - a.hh - 22 - (lane % 4) * 8;
+      points.push({ x, y: a.y - a.hh }, { x, y: gap }, { x: outer, y: gap });
+    } else {
+      const start = port(a, link.from, side);
+      points.push(start, { x: outer, y: start.y });
+    }
+    if (blocked(b)) {
+      const x = b.x + (b.round ? 0 : side * b.hw * 0.55), gap = b.y + b.hh + 22 + (lane % 4) * 8;
+      points.push({ x: outer, y: gap }, { x, y: gap }, { x, y: b.y + b.hh });
+    } else {
+      const end = port(b, link.to, side);
+      points.push({ x: outer, y: end.y }, end);
+    }
+    return rounded(points);
+  }
+  const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1, bend = 26 + length * 0.12;
+  const control = { x: (a.x + b.x) / 2 - (dy / length) * bend, y: (a.y + b.y) / 2 + (dx / length) * bend };
+  const start = edgeOf(a, control), end = edgeOf(b, control);
+  return `M${start.x},${start.y} Q${control.x},${control.y} ${end.x},${end.y}`;
+}
+const edgeLayer = document.getElementById("edges");
+const labelLayer = document.getElementById("labels");
+if (!CARDS && moving > 40) canvas.classList.add("busy");
+[...links].sort((a, b) => a.span - b.span).forEach((link) => {
+  link.onTrace = link.keys.some((key) => traceEdges.has(key));
+  link.onLoop = link.keys.some((key) => loopEdges.has(key));
+  const one = link.actions.length === 1;
+  link.path = make("path", {
+    d: route(link), class: "edge" + (link.same ? " same" : "") + (link.onTrace ? " on-trace" : "") + (link.onLoop ? " on-loop" : ""),
+    stroke: one ? colorOf(link.actions[0]) : "var(--soft)",
+    "marker-end": `url(#arrow-${link.onTrace || link.onLoop ? "bad" : one ? data.actions.indexOf(link.actions[0]) : "mixed"})`,
+  }, edgeLayer);
+  make("title", {}, link.path).textContent = link.edges.map((edge) => edge.label).join("\n");
+});
+
+// States
+const nodeLayer = document.getElementById("nodes");
+const summary = (state, index) => {
+  const start = nodes[0].state;
+  const text = index === 0 ? "start"
+    : Object.entries(state).filter(([name, value]) => start[name] !== value).map(([name, value]) => `${name}=${value}`).join(", ");
+  return clip(text, 26);
+};
+nodes.forEach((node, index) => {
+  const classes = ["node"];
+  if (index === 0) classes.push("start");
+  if (traceNodes.has(index)) classes.push("on-trace");
+  if (violation && !ghost && lastOnTrace && lastOnTrace.node === index && !loop.length && violation.kind !== "liveness") classes.push("failed");
+  node.group = make("g", { class: classes.join(" "), transform: `translate(${node.x},${node.y})`, tabindex: 0 }, nodeLayer);
+  if (CARDS) {
+    make("rect", { class: "shape", x: -node.hw, y: -node.hh, width: CARD_W, height: CARD_H, rx: 8 }, node.group);
+    const before = node.parent === null ? null : nodes[node.parent].state;
+    Object.entries(node.state).forEach(([name, value], row) => {
+      const text = make("text", { class: "line", x: -node.hw + 14, y: -node.hh + 7 + LINE * (row + 0.5) }, node.group);
+      make("tspan", { class: "name" }, text).textContent = name + " = ";
+      const changed = before && before[name] !== value;
+      make("tspan", changed ? { class: "changed" } : {}, text).textContent = clip(value, Math.max(6, 28 - name.length));
+    });
+    make("circle", { class: "badge", cx: -node.hw, cy: -node.hh, r: 10 }, node.group);
+    make("text", { class: "badge-text", x: -node.hw, y: -node.hh }, node.group).textContent = index;
+  } else {
+    make("circle", { class: "shape", r: RADIUS }, node.group);
+    make("text", { class: "number" }, node.group).textContent = index;
+    if (nodes.length <= 40) make("text", { class: "caption", y: RADIUS + 12 }, node.group).textContent = summary(node.state, index);
+  }
+  make("title", {}, node.group).textContent = Object.entries(node.state).map(([k, v]) => `${k} = ${v}`).join("\n");
+  node.group.addEventListener("click", (event) => { event.stopPropagation(); select(index); });
+  node.group.addEventListener("keydown", (event) => { if (event.key === "Enter") select(index); });
+});
+if (ghost) {
+  if (ghost.from !== null) {
+    const a = nodes[ghost.from], start = edgeOf(a, ghost), end = edgeOf(ghost, a);
+    make("path", { d: `M${start.x},${start.y} L${end.x},${end.y}`, class: "ghost-edge", "marker-end": "url(#arrow-bad)" }, edgeLayer);
+  }
+  ghost.group = make("g", { class: "node failed", transform: `translate(${ghost.x},${ghost.y})` }, nodeLayer);
+  make("circle", { class: "shape", r: RADIUS }, ghost.group);
+  make("text", { class: "cross" }, ghost.group).textContent = "✕";
+  make("text", { class: "caption", y: RADIUS + 12 }, ghost.group).textContent = ghost.step.label;
+  ghost.group.addEventListener("click", (event) => { event.stopPropagation(); showStep(trace.length - 1); });
+}
+
+// Names on the arrows. Each goes in the first free place along its arrow; one with no free
+// place stays hidden until its arrow is picked out.
+if (moving <= (CARDS ? 70 : 30)) {
+  const taken = nodes.concat(ghost ? [ghost] : []).map((node) => ({ x: node.x, y: node.y, hw: node.hw + 5, hh: node.hh + 5 }));
+  const clear = (box) => !taken.some((other) => Math.abs(other.x - box.x) < other.hw + box.hw && Math.abs(other.y - box.y) < other.hh + box.hh);
+  [...links].sort((a, b) => a.same - b.same || (b.onTrace || b.onLoop) - (a.onTrace || a.onLoop) || a.span - b.span).forEach((link) => {
+    const length = link.path.getTotalLength();
+    const size = { hw: link.name.length * 3.1 + 5, hh: 8 };
+    let place = null;
+    for (const part of [0.5, 0.64, 0.36, 0.76, 0.26, 0.86]) {
+      const point = link.path.getPointAtLength(length * part);
+      const box = { x: point.x, y: point.y, ...size };
+      if (clear(box)) { place = box; break; }
+    }
+    const middle = place || link.path.getPointAtLength(length / 2);
+    link.text = make("text", { x: middle.x, y: middle.y, class: "edge-label" + (link.same ? " same" : "") + (place ? "" : " crowded") }, labelLayer);
+    link.text.textContent = link.name;
+    if (place && !link.same) taken.push(place);
+  });
+}
+
+// Legend
+const hidden = new Set();
+const legend = document.getElementById("legend");
+data.actions.forEach((action) => {
+  if (!data.edges.some((edge) => edge.action === action)) return;
+  const button = document.createElement("button");
+  button.innerHTML = `<span class="swatch" style="background:${colorOf(action)}"></span>${html(action)}`;
+  button.title = "Show or hide these steps";
+  button.addEventListener("click", () => {
+    hidden.has(action) ? hidden.delete(action) : hidden.add(action);
+    button.classList.toggle("off", hidden.has(action));
+    for (const link of links) {
+      const off = link.actions.every((name) => hidden.has(name));
+      link.path.classList.toggle("hidden", off);
+      if (link.text) link.text.classList.toggle("hidden", off);
+    }
+  });
+  legend.appendChild(button);
+});
+if (data.edges.some((edge) => edge.same)) {
+  const button = document.createElement("button");
+  button.className = "plain";
+  button.textContent = "Show calls that change nothing";
+  button.title = "Draw a dashed loop for every call that leaves a state as it was";
+  const set = (on) => {
+    canvas.classList.toggle("show-same", on);
+    button.classList.toggle("on", on);
+    button.textContent = on ? "Hide calls that change nothing" : "Show calls that change nothing";
+  };
+  button.addEventListener("click", () => { set(!canvas.classList.contains("show-same")); fit(); });
+  legend.appendChild(button);
+  if (/[#&]all\b/.test(location.hash)) set(true);
+}
+
+// Panel
+const panel = document.getElementById("panel");
+let selected = null;
+const pathTo = (index) => {
+  const steps = [];
+  for (let at = index; at !== null; at = data.nodes[at].parent) steps.push(at);
+  return steps.reverse();
+};
+const table = (state, compare) =>
+  "<table>" + Object.entries(state).map(([name, value]) =>
+    `<tr><td>${html(name)}</td><td class="mono${compare && compare[name] !== value ? " changed" : ""}">${html(value)}</td></tr>`
+  ).join("") + "</table>";
+const jump = (index, text) => `<a class="jump" data-node="${index}">${html(text)}</a>`;
+const wire = () => panel.querySelectorAll("[data-node]").forEach((link) =>
+  link.addEventListener("click", () => select(Number(link.dataset.node))));
+
+function overview() {
+  panel.innerHTML =
+    `<h2>${html(data.name)}</h2>` +
+    `<p>Each box or circle is a state the file can reach. Each arrow is one call that moves it from one state to another. Rows go by how many calls it takes to get there.</p>` +
+    `<h3>Variables</h3><p class="mono">${data.variables.map(html).join(", ")}</p>` +
+    `<h3>Start</h3>${table(data.nodes[0].state)}` +
+    `<h3>How to read it</h3><ul><li>Click a state to see its values and how to reach it.</li>` +
+    `<li>Click an action above the drawing to hide its arrows.</li>` +
+    `<li>Scroll to zoom, drag to move.</li></ul>`;
+}
+
+function select(index) {
+  selected = index;
+  const node = data.nodes[index];
+  const steps = pathTo(index);
+  const onPath = new Set();
+  for (let i = 1; i < steps.length; i++) onPath.add(pairKey(steps[i - 1], steps[i]) + "|" + data.nodes[steps[i]].via);
+  canvas.classList.add("focus");
+  data.nodes.forEach((other, i) => other.group.classList.toggle("selected", i === index));
+  links.forEach((link) => {
+    const on = link.keys.some((key) => onPath.has(key));
+    link.path.classList.toggle("on-path", on);
+    if (link.text) link.text.classList.toggle("on-path", on);
+  });
+  const parent = node.parent === null ? null : data.nodes[node.parent].state;
+  const out = data.edges.filter((edge) => edge.from === index && !edge.same);
+  const still = data.edges.filter((edge) => edge.from === index && edge.same);
+  const into = data.edges.filter((edge) => edge.to === index && !edge.same);
+  panel.innerHTML =
+    `<h2>State ${index}</h2>` +
+    `<p>${index === 0 ? "The starting state" : `${node.depth} call${node.depth === 1 ? "" : "s"} from the start`}</p>` +
+    `<h3>Values</h3>${table(node.state, parent)}` +
+    (parent ? `<p style="margin-top:6px">Highlighted values changed in the last call.</p>` : "") +
+    `<h3>Shortest way here</h3><ol>${steps.map((at) =>
+      `<li>${jump(at, at === 0 ? "start" : data.nodes[at].via)}</li>`).join("")}</ol>` +
+    `<h3>Calls from here (${out.length})</h3>` +
+    (out.length ? `<ul>${out.map((edge) => `<li><span class="mono">${html(edge.label)}</span> → ${jump(edge.to, "state " + edge.to)}</li>`).join("")}</ul>`
+      : `<p>No call changes this state.</p>`) +
+    (still.length ? `<h3>Calls that change nothing (${still.length})</h3><ul>${still.map((edge) => `<li><span class="mono">${html(edge.label)}</span></li>`).join("")}</ul>` : "") +
+    `<h3>Reached from (${into.length})</h3>` +
+    (into.length ? `<ul>${into.map((edge) => `<li>${jump(edge.from, "state " + edge.from)} by <span class="mono">${html(edge.label)}</span></li>`).join("")}</ul>`
+      : `<p>Only the start.</p>`);
+  wire();
+}
+
+// Stepping through a failing run
+const whole = trace.concat(loop);
+function showStep(position) {
+  cursor = Math.max(0, Math.min(whole.length - 1, position));
+  const step = whole[cursor];
+  document.getElementById("position").textContent = `${cursor + 1} / ${whole.length}`;
+  document.getElementById("previous").disabled = cursor === 0;
+  document.getElementById("next").disabled = cursor === whole.length - 1;
+  if (step.node !== null) {
+    select(step.node);
+    center(data.nodes[step.node]);
+  } else {
+    data.nodes.forEach((other) => other.group.classList.remove("selected"));
+    center(ghost);
+    panel.innerHTML = `<h2>${html(step.label)}</h2>` +
+      (step.state ? `<p>This call breaks a rule.</p><h3>Values after it</h3>${table(step.state, cursor ? whole[cursor - 1].state : null)}`
+        : `<p>This call raised an exception, so there is no state after it.</p>`);
+  }
+  if (cursor >= trace.length) panel.insertAdjacentHTML("afterbegin", `<p style="color:var(--bad);margin-bottom:8px">Part of the steps that can repeat forever.</p>`);
+}
+if (violation) {
+  document.getElementById("previous").addEventListener("click", () => showStep(cursor - 1));
+  document.getElementById("next").addEventListener("click", () => showStep(cursor + 1));
+  document.getElementById("position").textContent = `${whole.length} steps`;
+  document.getElementById("previous").disabled = true;
+}
+
+// Moving around
+const view = { x: 0, y: 0, w: 100, h: 100 };
+const apply = () => canvas.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+function fit() {
+  const drawn = document.getElementById("world").getBBox();
+  const box = canvas.getBoundingClientRect();
+  const ratio = box.width / Math.max(1, box.height);
+  let w = Math.max(drawn.width + 90, 420), h = Math.max(drawn.height + 110, 300);
+  if (w / h < ratio) w = h * ratio; else h = w / ratio;
+  Object.assign(view, { x: drawn.x + drawn.width / 2 - w / 2, y: drawn.y + drawn.height / 2 - h / 2, w, h });
+  apply();
+}
+function center(point) {
+  view.x = point.x - view.w / 2; view.y = point.y - view.h / 2; apply();
+}
+function zoom(factor, at) {
+  const box = canvas.getBoundingClientRect();
+  const px = at ? (at.x - box.left) / box.width : 0.5, py = at ? (at.y - box.top) / box.height : 0.5;
+  const w = Math.min(Math.max(view.w * factor, 120), 60000), h = w * (view.h / view.w);
+  view.x += (view.w - w) * px; view.y += (view.h - h) * py; view.w = w; view.h = h; apply();
+}
+canvas.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  zoom(event.deltaY > 0 ? 1.12 : 1 / 1.12, { x: event.clientX, y: event.clientY });
+}, { passive: false });
+let drag = null;
+canvas.addEventListener("pointerdown", (event) => {
+  drag = { x: event.clientX, y: event.clientY, moved: false, target: event.target };
+});
+window.addEventListener("pointermove", (event) => {
+  if (!drag) return;
+  const box = canvas.getBoundingClientRect();
+  const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; canvas.classList.add("dragging"); }
+  view.x -= dx * view.w / box.width; view.y -= dy * view.h / box.height;
+  drag.x = event.clientX; drag.y = event.clientY; apply();
+});
+window.addEventListener("pointerup", () => {
+  const moved = drag && drag.moved, target = drag && drag.target;
+  drag = null; canvas.classList.remove("dragging");
+  if (!moved && target === canvas) {
+    selected = null; canvas.classList.remove("focus");
+    data.nodes.forEach((node) => node.group.classList.remove("selected"));
+    links.forEach((link) => {
+      link.path.classList.remove("on-path");
+      if (link.text) link.text.classList.remove("on-path");
+    });
+    overview();
+  }
+});
+document.getElementById("fit").addEventListener("click", fit);
+document.getElementById("zoom-in").addEventListener("click", () => zoom(1 / 1.3));
+document.getElementById("zoom-out").addEventListener("click", () => zoom(1.3));
+window.addEventListener("resize", fit);
+
+overview();
+fit();
+// A link can open on one state or one step of a failing run: page.html#state=5 or #step=2.
+const asked = /^#(state|step)=(\d+)/.exec(location.hash);
+if (canvas.classList.contains("show-same")) fit();
+if (asked && asked[1] === "state" && Number(asked[2]) < data.nodes.length) select(Number(asked[2]));
+if (asked && asked[1] === "step" && violation) showStep(Number(asked[2]) - 1);
+</script>
+</body>
+</html>

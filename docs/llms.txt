@@ -1,0 +1,44 @@
+# pyv
+
+> pyv is a model checker for plain Python. It imports a Python file as a state machine, runs every action from every reachable state, and reports the shortest sequence of calls that breaks a rule. Module-level variables are the state, public functions are the actions, and functions marked `@invariant` are the rules.
+
+The package is installed as `pyv-model`. The command and the import are both `pyv`. It needs Python 3.13, 3.14 or 3.15.
+
+- A rule is never guessed: a function is one only when it carries a mark such as `@invariant`. A run whose `invariants:` line leaves out a rule did not check it.
+- Every parameter of an action needs a type hint pyv can list values for, or `@assume.values(name=[...])`.
+- Methods are actions only when they or their class are marked `@action`, or when the file has no function that is an action.
+- Everything under `assume` narrows the search or is taken on trust, and is printed under "Assumed, not checked". A pass covers only what was searched.
+- Exit status `0` is a pass, `2` is a search that stopped before the end, and `11` to `13` are violations.
+
+These pages are complete and exact. The pages beside this file are a shorter guide for people.
+
+## Writing a model
+
+- [Getting started](llms/getting-started.md): a first model, checking existing code, and what to do when a run doesn't end
+- [Writing a model](llms/models.md): what pyv makes of each thing in a file, and what an exception means
+- [Values](llms/values.md): the values each type hint makes pyv try
+- [Rules and assumptions](llms/rules.md): rules about the future, and everything under `assume`
+- [State](llms/state.md): what is copied, compared and put back
+- [Refinement](llms/refinement.md): `@refines`, checking against a simpler model
+
+## Finding bugs
+
+- [Finding bugs in a library](llms/finding-bugs.md): a procedure, model skeletons, limits to start from, how to confirm a violation, and what not to claim
+
+## Async and threads
+
+- [Async](llms/async.md): `async` actions, stand-ins for outside services, failed calls
+- [Threads](llms/threads.md): how the threads of a step are run
+
+## Running pyv
+
+- [Command line](llms/cli.md): every option and exit status
+- [Python API](llms/api.md): `check`, `CheckResult`, `load_model` and the errors
+- [Search size](llms/search-size.md): `@assume.view`, `assume.symmetric`, `@assume.steps`
+- [Graph](llms/graph.md): the page `--graph` writes
+
+## Background
+
+- [Limitations](llms/limitations.md): what a pass doesn't cover
+- [How it works](llms/how-it-works.md): the search, and where things are in the source
+- [Coming from TLA+ or tla-ts](llms/from-tla.md): matching names
