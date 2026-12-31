@@ -5,9 +5,12 @@
 - **From a general rule:** the rule was written from the documentation, and pyv found the case that breaks it.
 - **Suspected first:** something in the code looked wrong, and pyv gave the first proof.
 
-Each entry says what should happen and what pyv showed. pyv's message names the function in the model
-that it called, and the values it called it with. Open "Script" for a short program that shows the bug
-without pyv: save it as a file and run it with Python and the library named in the heading.
+This is a selection. [Finding bugs in libraries](../docs/finding-bugs.md) names others, and describes the methods.
+
+Each entry says what should happen and, in all but three, what pyv showed. pyv's message names the rule that
+failed, or the function in the model that it called with its values. Some messages are shortened. Open "Script" for a
+short program that shows the bug without pyv: save it as a file and run it with Python and the version of the library
+that the entry names. An entry says so when its script needs more than that.
 
 ## Projects
 
@@ -105,6 +108,12 @@ CPython 3.14.11. From a general rule.
 
 **What should happen:** RFC 2397: without a media type, the type is text/plain
 
+**What pyv showed:**
+
+~~~~text
+Violation: data(b'', b'', b'', False, ';charset=x') raised AssertionError: ('data:;charset=x,', ';charset=x') (after 1 step)
+~~~~
+
 <details><summary>Script</summary>
 
 ~~~~python
@@ -148,6 +157,12 @@ CPython 3.14.11. From a general rule.
 
 **What should happen:** formataddr() writes this form, and parseaddr() should read it back
 
+**What pyv showed:**
+
+~~~~text
+Violation: addr('a', 'a', 'a', 'x@[1.2.3.4]') raised AssertionError: ('aaa <x@[1.2.3.4]>', ('', ''), 'aaa') (after 1 step)
+~~~~
+
 <details><summary>Script</summary>
 
 ~~~~python
@@ -185,6 +200,8 @@ for name in "default", "compat32":
 ### `Executor.map(buffersize=n)` loses the last n results when its input raises
 
 CPython 3.14.11. From a general rule.
+
+The script needs Python 3.14 or later.
 
 **What should happen:** docstring "An iterator equivalent to: map(func, \*iterables) but the calls may be evaluated out-of-order"; docs "Similar to map(fn, \*iterables) except ..." (library/concurrent.futures.html), and nothing there excepts this.
 
@@ -231,6 +248,12 @@ CPython 3.14.11. From a general rule.
 
 **What should happen:** RFC 3659: the facts of an entry are optional
 
+**What pyv showed:**
+
+~~~~text
+Violation: mlsd('a', 'a', '') raised AssertionError: ('', [('a', {'': ''}), ('a', {'': ''})]) (after 1 step)
+~~~~
+
 <details><summary>Script</summary>
 
 ~~~~python
@@ -248,6 +271,12 @@ got = list(F().mlsd()); print(got, "expected [('name.txt', {}), ('b.txt', {'type
 CPython 3.14.11. From a general rule.
 
 **What should happen:** In C, && and || give 0 or 1. Plural-Forms uses C expressions
+
+**What pyv showed:**
+
+~~~~text
+Violation: plural('+', '&&', False, 0, False) raised AssertionError: ('n + 3 && 2', 0, 2, 1) (after 1 step)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -277,6 +306,12 @@ CPython 3.14.11. From a general rule.
 
 **What should happen:** [translate](https://docs.python.org/3.14/library/glob.html#glob.translate): "If include\_hidden is true, wildcards can match path segments that start with a dot"
 
+**What pyv showed:**
+
+~~~~text
+Violation: one('[!a]*') raised AssertionError: '[!a]*' {'recursive': True, 'include_hidden': False}: translate matches ['.h', '.hd', '[x]', 'b', 'dead', 'link', 'x*y', 'é.t'], glob ['[x]', 'b', 'dead', 'link', 'x*y', 'é.t'] (after 1 step)
+~~~~
+
 <details><summary>Script</summary>
 
 ~~~~python
@@ -303,6 +338,12 @@ CPython 3.14.11. From a general rule.
 
 **What should happen:** http.client docs: the body may be a bytes-like object. HTTP chunk sizes count bytes
 
+**What pyv showed:**
+
+~~~~text
+Violation: request('GET', 'memview2', 'te_enc', 'GET', 'none', '/') raised AssertionError (after 1 step)
+~~~~
+
 <details><summary>Script</summary>
 
 ~~~~python
@@ -323,7 +364,7 @@ sys.exit(wire != want or wire2 != want)
 
 </details>
 
-### `importlib.metadata`: `files()` drops a file with `"` in its name, for egg-info (CPython too)
+### `importlib.metadata`: `files()` drops a file with `"` in its name, for egg-info
 
 CPython 3.14.11. From a general rule.
 
@@ -409,6 +450,12 @@ CPython 3.14.11. From a general rule.
 
 **What should happen:** A call that raises NotFoundErr leaves the tree as it was
 
+**What pyv showed:**
+
+~~~~text
+Violation: insert('root', 'p', 'p') raised AssertionError: ('NotFoundErr', 'but the tree changed', {'root': ['p', 'q']}, {'root': ['q']}) (after 1 step)
+~~~~
+
 <details><summary>Script</summary>
 
 ~~~~python
@@ -429,6 +476,12 @@ for method in "insertBefore", "replaceChild":
 CPython 3.14.11. From a general rule.
 
 **What should happen:** --help prints the help
+
+**What pyv showed:**
+
+~~~~text
+Violation: helps('%default', '', '', None, False) raised IndexError: list index out of range (after 1 step)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -451,6 +504,12 @@ sys.exit(bad)
 CPython 3.14.11. From a general rule.
 
 **What should happen:** [Pattern language](https://docs.python.org/3.14/library/pathlib.html#pattern-language): `**` matches "any number of ... segments, including zero"; Path.glob "yields a" for `a/**`
+
+**What pyv showed:**
+
+~~~~text
+Violation: three('**', '*', '**') raised AssertionError: '**/*/**': Path.glob ['.hd/.i', '.hd/a', 'ab/.t', 'b/a', 'b/c.t', 'b/d', 'b/d/a', 'b/d/e.t', 'b/up', 'b/up/a', 'b/up/e.t', 'link/a', 'link/c.t', 'link/d', 'link/d/a', 'link/d/e.t', 'link/up', 'link/up/a', 'link/up/e.t'], glob.glob ['.hd', '.hd/.i', '.hd/a', 'ab', 'ab/.t', 'b', 'b/a', 'b/c.t', 'b/d', 'b/d/a', 'b/d/e.t', 'b/up', 'b/up/a', 'b/up/e.t', 'link', 'link/a', 'link/c.t', 'link/d', 'link/d/a', 'link/d/e.t', 'link/up', 'link/up/a', 'link/up/e.t'] (after 1 step)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -513,6 +572,12 @@ sys.exit(p.isreadable(x))
 CPython 3.14.11. From a general rule.
 
 **What should happen:** RFC 2045, 6.7 (5): encoded lines are at most 76 characters long
+
+**What pyv showed:**
+
+~~~~text
+Violation: lines(b'a', b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', b' ', b'\n', False, False) raised AssertionError: (b'axxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \n', b'axxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=20\n') (after 1 step)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -706,7 +771,7 @@ sys.exit(bad)
 
 </details>
 
-### `zipfile.Path` and `zipp`: a missing path can count as a folder (CPython too)
+### `zipfile.Path` and `zipp`: a missing path can count as a folder
 
 CPython 3.14.11. From a general rule.
 
@@ -715,7 +780,7 @@ CPython 3.14.11. From a general rule.
 **What pyv showed:**
 
 ~~~~text
-Violation: ... ('plain', 'a.txt/b', {'children': ([], None), 'is_dir': (True, False)}) after join2('a.txt', 'b/'). Second sign, m01c: join2('a.txt', ''); third, m01d: join2('a.txt','a.txt') then parent()
+Violation: like_pathlib_without_folder_entries raised AssertionError: ('plain', 'a.txt/b', {'children': ([], None), 'is_dir': (True, False)}) (after 1 step)
 ~~~~
 
 <details><summary>Script</summary>
@@ -1031,6 +1096,8 @@ except Exception as e: print("expected: ValueError   actual:", type(e).__name__,
 
 CPython 3.14.11. From a general rule.
 
+The script needs Python 3.14 or later.
+
 **What should happen:** "If any Placeholder sentinels are present, all must be filled at call time" (functools); "bind ... raises a TypeError if the passed arguments do not match the signature" (inspect)
 
 **What pyv showed:**
@@ -1088,6 +1155,8 @@ if __name__ == "__main__":
 ### KqueueSelector.select() gives two entries for one ready file object
 
 CPython 3.14.11. From a general rule.
+
+The script needs macOS or BSD.
 
 **What should happen:** "This returns a list of (key, events) tuples, one for each ready file object" https://docs.python.org/3.14/library/selectors.html
 
@@ -1242,6 +1311,8 @@ if __name__ == "__main__":
 ### multiprocessing.managers: dropping a proxy in one thread can delete an object that another thread has just made
 
 CPython 3.14.11. Suspected first.
+
+The script waits for the race to happen by itself. It did on Python 3.14 and 3.15, and not on 3.13.
 
 **What should happen:** "A shared object gets deleted from the manager process when there are no longer any proxies referring to it" https://docs.python.org/3.14/library/multiprocessing.html
 
@@ -1641,7 +1712,7 @@ sys.exit(rc != [0, 0])
 
 ### `multi_cached` restarts the expiry time
 
-aiocache. Suspected first.
+aiocache master at 900396c. Suspected first.
 
 The script needs aiocache's development version. It doesn't run on release 0.12.3.
 
@@ -1678,7 +1749,7 @@ asyncio.run(main())
 
 ### Callers wait the full 2 seconds when `maxsize` pushes out the lock
 
-aiocache. Suspected first.
+aiocache master at 900396c. Suspected first.
 
 The script needs aiocache's development version. It doesn't run on release 0.12.3.
 
@@ -1731,7 +1802,7 @@ aiocoap 0.4.17. Suspected first.
 **What pyv showed:**
 
 ~~~~text
-Violation: options(('etag', b''), None, b'', b'') raised TypeError: object of type 'itertools.chain' has no len() (after 1 step)
+Violation: tkl(0, True, b'', False) raised AssertionError: ('taken', '<aiocoap.Message: GET incoming, empty token, CON, MID 0x01>', 0) (after 1 step)
 ~~~~
 
 <details><summary>Script</summary>
@@ -1907,7 +1978,7 @@ sys.exit(repr(actual) != repr(expected))
 
 asn1crypto 1.5.1. From a general rule.
 
-**What should happen:** docs/universal\_types.md: "`{'optional': True}` set the field to be optional" (written for Sequence; that it holds for Set is my reading)
+**What should happen:** docs/universal\_types.md: "`{'optional': True}` set the field to be optional" (written about Sequence)
 
 **What pyv showed:**
 
@@ -2910,7 +2981,7 @@ concurrent-log-handler 0.9.31. Suspected first.
 **What pyv showed:**
 
 ~~~~text
-Violation: nothing_lost raised AssertionError: ('a gap', ['001...', '002...', '003...', '004...', '005...'], {'app.log': ['00
+Violation: nothing_lost raised AssertionError: ('a gap', ['001...', '002...', '003...', '004...', '005...'], {'app.log': ['005...'], 'app.log.2027-01-15_08-16.1': ['002...'], 'app.log.2027-01-15_08-16.2': ['003...']}) (after 5 steps)
 ~~~~
 
 <details><summary>Script</summary>
@@ -2969,7 +3040,7 @@ raise SystemExit(1 if bad else 0)
 
 ### Reading a description takes 8 leading spaces too many off its lines
 
-distlib. From a general rule. [Reported](https://github.com/pypa/distlib/issues/364).
+distlib 0.4.5. From a general rule. [Reported](https://github.com/pypa/distlib/issues/364).
 
 **What should happen:** "This class can read and write metadata files" (tutorial); distlib's own test for folding says "make sure the indentation is preserved".
 
@@ -3156,9 +3227,15 @@ sys.exit(bad)
 
 ### time.clock exists again after a freeze, and is None
 
-freezegun. From a general rule. [Reported](https://github.com/spulec/freezegun/pull/632).
+freezegun 1.5.5. From a general rule. [Reported](https://github.com/spulec/freezegun/pull/632).
 
 **What should happen:** Promise, Python docs, What's New in 3.8: "The function time.clock() has been removed"; the freezegun README: after freeze\_time ends the real time functions are back. stop() ends with time.clock = real\_clock, and real\_clock is None on every Python since 3.8.
+
+**What pyv showed:**
+
+~~~~text
+Violation: freeze_and_stop() raised AssertionError: frozenset({'clock'}) (after 1 step)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -3195,9 +3272,15 @@ sys.exit(before != after)
 
 ### `threadlocal` mixes up classes with the same repr
 
-injector. Suspected first. [Reported](https://github.com/python-injector/injector/pull/336).
+injector 0.24.0. Suspected first. [Reported](https://github.com/python-injector/injector/pull/336).
 
 **What should happen:** `Injector.get`: ":returns: An implementation of interface".
+
+**What pyv showed:**
+
+~~~~text
+Violation: get_wheel('Large') raised AssertionError: asked for size 2, got 1 (after 2 steps)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -3276,7 +3359,7 @@ sys.exit(bad)
 
 invoke 3.0.3. From a general rule.
 
-**What should happen:** same docstring; a refused call should change nothing
+**What should happen:** Config docstring: it implements the "entire dictionary protocol" (https://docs.pyinvoke.org/en/stable/api/config.html); a refused call should change nothing
 
 **What pyv showed:**
 
@@ -3433,9 +3516,15 @@ sys.exit(repr(actual) != repr(expected))
 
 ### A pool force-shrunk in use goes over its limit for good
 
-kombu. Suspected first.
+kombu 5.7.0. Suspected first.
 
 **What should happen:** `Connection.Pool`'s docs: the acquire past the limit raises ConnectionLimitExceeded; `acquire`: "LimitExceeded: if block is false and the limit has been exceeded."
+
+**What pyv showed:**
+
+~~~~text
+Violation: never_hands_out_more_than_the_limit is violated (after 5 steps)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -3463,9 +3552,15 @@ print("kombu", kombu.__version__)
 
 ### Two threads can both get past a limit of 1
 
-limits. Suspected first.
+limits 5.8.0. Suspected first.
 
 **What should happen:** With a limit of 1, only one of two calls gets through
+
+**What pyv showed:**
+
+~~~~text
+Violation: never_over_the_limit is violated (after 1 step)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -3722,7 +3817,7 @@ mode-streaming 0.7.1. From a general rule.
 **What pyv showed:**
 
 ~~~~text
-Violation: heap('', 'push1', 'push1', 'insert3') raised AssertionError: ([3, 1, 1], [1, 1, 3]) (after 1 step)
+Violation: sets('', '1', 'rsub', False) raised AssertionError: (set(), {'1'}) (after 1 step)
 ~~~~
 
 <details><summary>Script</summary>
@@ -3852,9 +3947,15 @@ raise SystemExit(0 if actual == expected else 1)
 
 ### $group with \_id None returns one document for an empty input
 
-mongomock. From a general rule.
+mongomock 4.3.0. From a general rule.
 
 **What should happen:** Promise, https://www.mongodb.com/docs/manual/reference/operator/aggregation/count/ "The $count stage is equivalent to the following $group and $project sequence: ... $group: { \_id: null, myCount: { $sum: 1 } } ... If the input dataset is empty, $count does not return a result."
+
+**What pyv showed:**
+
+~~~~text
+Violation: count(0) raised AssertionError: ('$group', 0, [{'n': 0}], []) (after 1 step)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -4129,7 +4230,7 @@ sys.exit(bad)
 
 paramiko 5.1.0. Suspected first.
 
-**What should happen:** prefetch: "Pre-fetch the remaining contents of this file" for later reads (same page)
+**What should happen:** prefetch: "Pre-fetch the remaining contents of this file" for later reads (https://docs.paramiko.org/en/stable/api/sftp.html)
 
 **What pyv showed:**
 
@@ -4198,7 +4299,7 @@ paramiko 5.1.0. Suspected first.
 **What pyv showed:**
 
 ~~~~text
-Violation: names('Match host a\n  Port 1\n') raised KeyError: 'host' (after 1 step)
+Violation: match('%h.x', False, 'host a.x') raised AssertionError: ('host a.x', 'a.x', {'hostname': 'a.x'}) (after 1 step)
 ~~~~
 
 <details><summary>Script</summary>
@@ -4225,9 +4326,15 @@ sys.exit(bad)
 
 ### `waitforqueues` and a `put` can block each other for ever, despite a timeout
 
-pebble. Suspected first. [Reported](https://github.com/noxdafox/pebble/pull/177).
+pebble 5.2.3. Suspected first. [Reported](https://github.com/noxdafox/pebble/pull/177).
 
 **What should happen:** Docs: "Waits for one or more \*Queue\* to be ready or until \*timeout\* expires.". Source: https://github.com/noxdafox/pebble
+
+**What pyv showed:**
+
+~~~~text
+Violation: Deadlock: wait_and_put() [threads 0 1 2]: nothing can run: the call waits for thread 1 to finish; thread 1 waits for a lock; thread 2 waits for a lock (after 1 step)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -4249,9 +4356,15 @@ print("expected:", expected); print("actual:  ", actual, flush=True); os._exit(a
 
 ### Two threads in `waitforqueues` on one queue leave the queue unusable
 
-pebble. Suspected first. [Reported](https://github.com/noxdafox/pebble/pull/177).
+pebble 5.2.3. Suspected first. [Reported](https://github.com/noxdafox/pebble/pull/177).
 
 **What should happen:** Docs give no limit on concurrent use, and the queue is a thread-safe `queue.Queue`. Source: https://github.com/noxdafox/pebble
+
+**What pyv showed:**
+
+~~~~text
+Violation: two_waiters() [threads 0 1 2 1 0] raised AttributeError: 'Queue' object has no attribute '_pebble_old_method', in a thread it started (after 1 step)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -4279,12 +4392,12 @@ print("expected:", expected); print("actual:  ", actual); sys.exit(actual != exp
 
 peewee 4.5.3. Suspected first.
 
-**What should happen:** "drop\_column\_default(table, column)" (same page)
+**What should happen:** "drop\_column\_default(table, column)" (https://docs.peewee-orm.com/en/latest/peewee/playhouse.html#schema-migrations)
 
 **What pyv showed:**
 
 ~~~~text
-Violation: rebuild('paren', 'nodefault b', False) raised AssertionError: ('paren', 'nodefault b',
+Violation: rebuild('paren', 'nodefault b', False) raised AssertionError: ('paren', 'nodefault b', False, ({'id': ['INTEGER', 1, None, 1, 0], 'a': ['TEXT', 0, None, 0, 0], 'b': ['INTEGER', 0, '3', 0, 0], 'c': ['TEXT', 0, None, 0, 0]}, [(1, 'v1', 3, None), (2, 'v2', 3, None), (3, 'v3', 3, None), (4, 'new', 3, None)]), {'id': ['INTEGER', 1, None, 1, 0], 'a': ['TEXT', 0, None, 0, 0], 'b': ['INTEGER', 0, None, 0, 0], 'c': ['TEXT', 0, None, 0, 0]}, [(1, 'v1', 3, None), (2, 'v2', 3, None), (3, 'v3', 3, None), (4, 'new', None, None)]) (after 1 step)
 ~~~~
 
 <details><summary>Script</summary>
@@ -4308,7 +4421,7 @@ print("expected: [None, None, None]"); print("actual:  ", got); sys.exit(got != 
 
 peewee 4.5.3. Suspected first.
 
-**What should happen:** "drop\_not\_null(table, column)" (same page)
+**What should happen:** "drop\_not\_null(table, column)" (https://docs.peewee-orm.com/en/latest/peewee/playhouse.html#schema-migrations)
 
 **What pyv showed:**
 
@@ -4364,7 +4477,7 @@ print("expected:", want); print("actual:  ", got); sys.exit(got != want)
 
 peewee 4.5.3. Suspected first.
 
-**What should happen:** same page: the operation changes the column
+**What should happen:** the operation changes the column it names (https://docs.peewee-orm.com/en/latest/peewee/playhouse.html#schema-migrations)
 
 **What pyv showed:**
 
@@ -4396,7 +4509,7 @@ print("expected: \"'x'\" three times"); print("actual:  ", got); sys.exit(got !=
 
 ### `#subdirectory=python%20sdk` isn't decoded
 
-pip. From a general rule.
+pip 26.3.1. From a general rule.
 
 **What should happen:** topics/vcs-support, "Pip looks at the `subdirectory` fragments of VCS URLs for specifying the path to the Python package"; a space can't be written any other way in `name @ URL`.
 
@@ -4492,7 +4605,7 @@ done(a[0] == 0 and b[0] != 0)
 
 ### `pip config list` also prints values that a stronger file overrides
 
-pip. From a general rule.
+pip 26.3.1. From a general rule.
 
 **What should happen:** help, "list: List the active configuration (or from the file specified)"; topics/configuration, "Each file read overrides any values read from previous files".
 
@@ -4582,7 +4695,7 @@ done(got != ["global.index-url='https://site.example/simple'"])
 
 ### `pip freeze` doesn't quote the path of an editable project with a space, so `pip install -r` refuses its own output
 
-pip. From a general rule.
+pip 26.3.1. From a general rule.
 
 **What should happen:** cli/pip\_freeze: "Generate a requirements file and then install from it in another environment."
 
@@ -4678,14 +4791,14 @@ done(code != 0)
 
 ### `pip install -r pylock.toml` ignores a wrong `size`. The feature is experimental
 
-pip. From a general rule.
+pip 26.3.1. From a general rule.
 
 **What should happen:** pylock.toml specification, Installation: "Validate using packages.wheels.size and packages.wheels.hashes".
 
 **What pyv showed:**
 
 ~~~~text
-install('1.0', '', '', 'wheel', 'size', '-r pylock.toml', ''): ('an error must be raised', {'bb', 'aa'}, 0,
+Violation: install('1.0', '', '', 'wheel', 'size', '-r pylock.toml', '') raised AssertionError: ('an error must be raised', {'bb', 'aa'}, 0, 'WARNING: Using pylock.toml as a requirements source is an experimental feature. It may be removed/changed in a future release without prior warning.\n') (after 1 step)
 ~~~~
 
 <details><summary>Script</summary>
@@ -4774,7 +4887,7 @@ done(code == 0)
 
 ### `pip list --not-required --exclude-editable` lists dependencies of the hidden project. `--exclude` had the same fault, fixed in #14130
 
-pip. From a general rule.
+pip 26.3.1. From a general rule.
 
 **What should happen:** help, "--not-required: List packages that are not dependencies of installed packages."
 
@@ -4869,14 +4982,14 @@ done(a == ["demo"] and b == ["lib"])
 
 ### A failed upgrade leaves the new version's `.dist-info` behind, so `pip list` later shows a version that never installed
 
-pip. From a general rule.
+pip 26.3.1. From a general rule.
 
 **What should happen:** weak in the docs (failure rollback is only wished for), but pip prints "Rolling back uninstall of aa", and its own comment in `operations/install/wheel.py` says why it must go: "Empty dist-info directories still look like installed distributions". That clean-up runs only for `BlockedImportError`.
 
 **What pyv showed:**
 
 ~~~~text
-upgrade('entry', '-U aa', 'old'): ('failed, and changed', {'aa-2.dist-info/': (None, ''),
+Violation: upgrade('entry', '-U aa', 'old') raised AssertionError: ('failed, and changed', {'aa-2.dist-info/': (None, ''), 'aa-2.dist-info/RECORD': (None, '1e98ef92011d'), 'aa-2.dist-info/WHEEL': (None, '6aa5c615bd14'), 'aa-2.dist-info/METADATA': (None, 'cb56620a2ab6'), 'aa-2.dist-info/entry_points.txt': (None, '4db408e737a1')}, 'ERROR: For req: aa. Invalid script entry point: <ExportEntry aa = aa:None []> - A callable suffix is required. See https://packaging.python.org/specifications/entry-points/#use-for-scripts for more information.\n') (after 1 step)
 ~~~~
 
 <details><summary>Script</summary>
@@ -4963,7 +5076,7 @@ done("aa-2.dist-info" in left)
 
 ### RECORD lists a script that pip skipped
 
-pip. From a general rule.
+pip 26.3.1. From a general rule.
 
 **What should happen:** recording-installed-packages: "The RECORD file holds the list of installed files."
 
@@ -5052,14 +5165,14 @@ done(gone)
 
 ### Uninstalling leaves emptied parent folders, so `import ns.sub` still works
 
-pip. From a general rule.
+pip 26.3.1. From a general rule.
 
 **What should happen:** recording-installed-packages: "To completely uninstall a package, a tool needs to remove all files listed in RECORD, all .pyc files ... and any directories emptied by the uninstallation."
 
 **What pyv showed:**
 
 ~~~~text
-layout('both', 'data', '', ''): ('left by uninstall', {}, [...], ['.gitignore', 'bin', 'include', 'lib', 'pyvenv.cfg', 'share'],
+Violation: layout('both', 'data', '', '') raised AssertionError: ('left by uninstall', {}, ['.gitignore', 'bin', 'include', 'lib', 'pyvenv.cfg'], ['.gitignore', 'bin', 'include', 'lib', 'pyvenv.cfg', 'share'], 'Found existing installation: W.w 1.0\nUninstalling W.w-1.0:\n  Successfully uninstalled W.w-1.0\n') (after 1 step)
 ~~~~
 
 <details><summary>Script</summary>
@@ -5214,7 +5327,7 @@ sys.exit(got != want)
 
 prettytable 3.19.0. Suspected first.
 
-**What should happen:** Same README text ("a value, that applies to all columns"). `t.align = "r"` before the names does work, `t.max_width = 3` doesn't.
+**What should happen:** README: "you can either set a value, that applies to all columns" (https://github.com/prettytable/prettytable#readme). `t.align = "r"` before the names does work, `t.max_width = 3` doesn't.
 
 **What pyv showed:**
 
@@ -5307,7 +5420,7 @@ sys.exit(got != want)
 
 pyasn1 0.6.5. From a general rule.
 
-**What should happen:** CHANGES.rst: "objects remain schema objects unless a component is added or `.clear()` is called", so a cleared one is a value; a clone with its value should be one too (my reading)
+**What should happen:** CHANGES.rst: "objects remain schema objects unless a component is added or `.clear()` is called", so a cleared one is a value. A clone with its value should be one too
 
 **What pyv showed:**
 
@@ -5416,7 +5529,7 @@ sys.exit(repr(actual) != repr(expected))
 
 pyasn1 0.6.5. From a general rule.
 
-**What should happen:** X.690: end-of-contents belongs to the indefinite form only (from memory, clause not looked up); decode(encode(v)) leaves no rest
+**What should happen:** X.690, 8.1.5: the end-of-contents octets "shall be present" with the indefinite form of the length, "otherwise they shall not be present"; 9.1: in CER, a constructed encoding uses the indefinite form; decode(encode(v)) leaves no rest
 
 **What pyv showed:**
 
@@ -5673,7 +5786,7 @@ sys.exit(repr(actual) != repr(expected))
 
 pyasn1 0.6.5. From a general rule.
 
-**What should happen:** decoding a value gives a value object, as it does for [1] (my rule)
+**What should happen:** decoding a value gives a value object, as it does for [1]
 
 **What pyv showed:**
 
@@ -5898,7 +6011,7 @@ requests-cache 1.3.3. From a general rule. [Reported](https://github.com/request
 **What pyv showed:**
 
 ~~~~text
-Violation: from_30(31) raised AssertionError: ('hit', ('POST', ..., {'json': [1, 2]}), ('POST', ..., {'json': [2, 1]}),
+Violation: from_30(31) raised AssertionError: ('hit', ('POST', 'http://h.test/p', {'json': [1, 2]}), ('POST', 'http://h.test/p', {'json': [2, 1]}), b"('POST', 'http://h.test/p', 'application/json', b'[1, 2]')", 'http://h.test/p') (after 1 step)
 ~~~~
 
 <details><summary>Script</summary>
@@ -5925,7 +6038,7 @@ print('expected: ["work", "home"]'); print("actual:  ", b.text, "from_cache =", 
 
 requests-cache 1.3.3. Suspected first.
 
-**What should happen:** docstring of delete, as above; contains(url=) says it is there
+**What should happen:** docstring of delete: "urls: Remove matching GET requests for the specified URL(s)" (https://github.com/requests-cache/requests-cache/blob/main/requests_cache/backends/base.py); contains(url=) says it is there
 
 **What pyv showed:**
 
@@ -6000,7 +6113,7 @@ print("expected: ['new', 'new']"); print("actual:  ", got); sys.exit(got != ["ne
 
 sh 2.4.0. Suspected first.
 
-**What should happen:** "\_encoding: The character encoding of the process's STDOUT" (same page)
+**What should happen:** "\_encoding: The character encoding of the process's STDOUT" (https://sh.readthedocs.io/en/latest/sections/special_arguments.html)
 
 **What pyv showed:**
 
@@ -6063,9 +6176,15 @@ sys.exit(buf.getvalue() != text)
 
 ### `FilterStore.get` removes a different, equal item
 
-simpy. Suspected first.
+simpy 4.1.2. Suspected first.
 
 **What should happen:** `FilterStoreGet`: "Request to get an \*item\* from the \*store\* matching the \*filter\*".
+
+**What pyv showed:**
+
+~~~~text
+Violation: each_part_is_in_one_place is violated (after 3 steps)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -6104,9 +6223,15 @@ print("taken:", taken.value, " left:", store.items)
 
 ### Cancelling the first `Container` request leaves the next one stuck
 
-simpy. From a general rule.
+simpy 4.1.2. From a general rule.
 
 **What should happen:** ContainerGet docstring: "The request will be triggered once there is enough matter available in the \*container\*" (ContainerPut says the same about space). The resources guide says to cancel a request you give up on: https://simpy.readthedocs.io/en/latest/topical_guides/resources.html ("Resources and interrupts").
+
+**What pyv showed:**
+
+~~~~text
+Violation: head_of_queue_is_not_stuck is violated (after 5 steps)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -6152,9 +6277,15 @@ print(f"put: level={tank.level} of 10, still waiting: {[r.amount for r in tank.p
 
 ### A detached connection is never closed if its rollback fails
 
-SQLAlchemy. From a general rule.
+SQLAlchemy 2.1.10. From a general rule.
 
 **What should happen:** `PoolProxiedConnection.detach`: the connection "will instead be literally closed".
+
+**What pyv showed:**
+
+~~~~text
+Violation: history('acquire', 'acquire', 'acquire', 'detach', 'rollback', 0) raised AssertionError: 2 connections open, 1 in the pool (after 1 step)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -6184,9 +6315,15 @@ print("for comparison, not detached: closed =", raw2.closed)
 
 ### A failed `hold_trait_notifications` rolls back to a value the object never had
 
-traitlets. From a general rule. [Reported](https://github.com/ipython/traitlets/issues/1038).
+traitlets 5.16.1. From a general rule. [Reported](https://github.com/ipython/traitlets/issues/1038).
 
 **What should happen:** "If a validation error occurs, changes are rolled back to the initial state." https://traitlets.readthedocs.io/en/stable/using_traitlets.html (Custom Cross-Validation, last paragraph)
+
+**What pyv showed:**
+
+~~~~text
+Violation: as_expected is violated (after 1 step)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -6245,9 +6382,15 @@ print("100 -> 1: high =", r.high, "(no observer call above means it was missed)"
 
 ### A savepoint from a before-commit hook survives the commit
 
-transaction. Suspected first.
+transaction 5.1. Suspected first.
 
 **What should happen:** `InvalidSavepointRollbackError` docstring: "A savepoint may be invalid because: The surrounding transaction has committed or aborted"; `ISavepoint.valid`: "Boolean indicating whether the savepoint is valid".
+
+**What pyv showed:**
+
+~~~~text
+Violation: no_savepoint_outlives_its_transaction is violated (after 1 step)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -6392,9 +6535,15 @@ raise SystemExit(0 if actual == expected else 1)
 
 ### AttributeError when a full pool is closed at that moment
 
-urllib3. Suspected first. [Reported](https://github.com/urllib3/urllib3/issues/5554).
+urllib3 2.8.1. Suspected first. [Reported](https://github.com/urllib3/urllib3/issues/5554).
 
 **What should happen:** A surplus connection is closed and dropped without an error, as the docstring says
+
+**What pyv showed:**
+
+~~~~text
+Violation: no_error is violated (after 1 step)
+~~~~
 
 <details><summary>Script</summary>
 
@@ -6479,7 +6628,7 @@ websocket-client 1.9.2. From a general rule.
 **What pyv showed:**
 
 ~~~~text
-Violation: server_closes(b'', False, 1, 'close') raised AssertionError: ('still open', 1) (after 1 step)
+Violation: url('ws', 'h', '', '/a;p', '', '') raised AssertionError: (('h', 80, '/a', False), ('h', 80, '/a;p', False)) (after 1 step)
 ~~~~
 
 <details><summary>Script</summary>

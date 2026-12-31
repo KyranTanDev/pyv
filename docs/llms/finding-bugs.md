@@ -1,8 +1,9 @@
 # Finding bugs in a library
 
 A procedure for finding bugs in an existing library or module with pyv. It comes from several rounds
-that found more than 100 bugs in open-source libraries and CPython's standard library. Counts and times
-below are from those models, run with `--workers 1`.
+that found more than 200 bugs in open-source libraries and CPython's standard library;
+[173 of them are listed](https://github.com/KyranTanDev/pyv/blob/main/examples/bugs-found.md), each with a script. Counts and times below are from
+those models, run with `--workers 1`.
 
 Read first: [Getting started](getting-started.md), [Search size](search-size.md) and, for the area,
 [Threads](threads.md) or [Async](async.md).
@@ -59,7 +60,7 @@ a reused object behaves like a new one; sibling options treat the same case alik
 | `async` code | Real tasks inside one action, a parameter for the moment of the cancel | [Cancel](#cancel) |
 | Calls to a database or service | `pyv.environment` on a stand-in, `--max-faults 1` | [Async](async.md#stand-ins-for-the-outside-world) |
 | Code that writes files, or a command-line tool | One action that sends its input to another process | [Files](#files) |
-| Thread-safe class | Copy of the library, two threads started and joined in one action | [Threads](#threads) |
+| Thread-safe class | Two threads started and joined in one action, run with `--step-into` the library. A copy only for Python's own modules | [Threads](#threads) |
 | Expiry, rate limits, schedules | The time as a variable, moved on by an action | [Time](#time) |
 | Client and server, sender and receiver | Both in one model, the bytes between them as state | [Two ends](#two-ends) |
 
@@ -384,7 +385,7 @@ or a compressor.
 | Thread race | Threads | 2 threads, 1 call each, 1 switch | limits; tenacity (concurrent calls share one statistics dict); urllib3 (pool closed while a connection is discarded); dogpile.cache; pykka `stop`, `broadcast` and `get(timeout=)`; pyrate-limiter `buckets` and `blocking=False`; prometheus-client `Enum`; kombu `ChannelPool`; redis-py's blocking pool (3 threads, get and release block each other) |
 | Differs from what it imitates | Reference, one-shot | 2 or 3 values, up to 4 calls | boltons `OrderedMultiDict.popitem`; pyrsistent `pdeque` and `plist` slices; multidict `==`; aioitertools `sum`; blinker `has_receivers_for` |
 | Equal taken for the same | Reference, one-shot | 2 items | simpy `FilterStore`; aioitertools `groupby`; CPython `plistlib` (`-0.0`); injector `threadlocal` (same `repr`) |
-| Wrong at the limit | One-shot, reference | Limit of 4 or 8 bytes, or 1 of 2 resources | websockets `max_size` with compression; waitress maximum body size; kombu pool made smaller while in use |
+| Wrong at the limit | One-shot, reference | Limit of 4 or 8 bytes, or 1 or 2 resources | websockets `max_size` with compression; waitress maximum body size; kombu pool made smaller while in use |
 | Two ends disagree | Two ends, replayed | 2 messages, up to 5 calls | wsproto (window used and not announced); websockets and wsproto (block with the BFINAL bit) |
 | Wrong as time passes | Time | 3 hours, or 3 calls | cronsim (four faults around clock changes); aiocache `multi_cached` (expiry restarted); expiringdict (`repr` of an expired item raises) |
 | Several things in one input | One-shot, reference with two inputs in one call | Pairs of 7 values | CPython `http.cookiejar` (set and deleted in one response); waitress (`Connection: close, TE`) |

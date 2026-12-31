@@ -1,8 +1,9 @@
 # Finding bugs in libraries
 
 pyv has been used in several rounds to look for bugs in open-source libraries and in CPython's standard
-library. More than 100 were found. This page describes the methods that found them, and how each search was
-kept small enough to finish.
+library. More than 200 were found, and [173 of them are listed](https://github.com/KyranTanDev/pyv/blob/main/examples/bugs-found.md), each with a
+script that shows it. This page describes the methods that found them, and how each search was kept small
+enough to finish.
 
 [Modelling existing code](checking-real-code.md) covers the structure of a model and the choice of its
 limits, and comes first.
@@ -38,7 +39,7 @@ These general rules apply to most libraries, and found many of the bugs:
 - Two ways to ask for the same thing give the same answer: an option and a setting, `get` and `get_many`.
 - An object that is used again behaves as it did the first time.
 
-These rules need no knowledge of the code. In the last round the rules were written from the documentation,
+These rules need no knowledge of the code. In one round the rules were written from the documentation,
 **before reading the code**. That round found 42 more bugs, in CPython, pip and the tools around it.
 
 ## Which values to try
@@ -479,7 +480,7 @@ and is taken for a refused call: run a copy with `--crashes`.
 | A failed call leaves a change behind | A value or callback that fails, then a comparison with the state before | 1 to 3 calls, one failure | **traitlets:** a failed `hold_trait_notifications` restores a value the object never had<br>**CPython `tarfile`:** after a failed `addfile()`, a later member is lost<br>**werkzeug:** a rejected `Headers.setlist` has already removed the old values |
 | Lost or repeated on cancellation | Cancel at each `await` | 2 or 3 tasks, one cancelled | **redis-py:** a task waits beside a free connection<br>**CPython `asyncio.TaskGroup`:** a failure in cleanup code cancels the task a second time<br>**aioitertools:** `as_generated` ends normally when cancelled |
 | Waiting while something is free | A rule on the head of the queue, or the deadlock check | 3 requests, or 3 tasks | **simpy:** after the first `Container` request is cancelled, the next one stays<br>**aiorwlock:** readers behind a cancelled writer stay blocked<br>**aiocache:** `maxsize` removes a lock, and its waiters wait for the whole lease |
-| Races between threads | A copy of the library, two threads, one call each | `--max-switches 1` | **limits:** two threads both pass a limit of 1<br>**dogpile.cache:** `get_or_create_multi` repeats the work in each waiting thread<br>**pykka:** `stop()` waits for ever when the actor stops at that moment |
+| Races between threads | Two threads, one call each, with `--step-into` the library. For one of Python's own modules, a copy of it | `--max-switches 1` | **limits:** two threads both pass a limit of 1<br>**dogpile.cache:** `get_or_create_multi` repeats the work in each waiting thread<br>**pykka:** `stop()` waits for ever when the actor stops at that moment |
 | Differs from what it imitates | The same calls on a `list`, a `dict` or a set | 2 or 3 values, up to 4 calls | **boltons:** `OrderedMultiDict.popitem()` leaves the key half removed<br>**pyrsistent:** slices of `pdeque` differ from slices of a list<br>**aioitertools:** `sum` changes its start value |
 | Equal values taken for the same | Values that are equal but differ, such as `1` and `True` | 2 items | **simpy:** `FilterStore.get` returns one item and removes another<br>**CPython `plistlib`:** `-0.0` becomes `0.0` |
 | Wrong at the limit | Sizes just below, at and above the limit | A limit of 4 or 8 bytes, or 1 or 2 resources | **websockets:** with compression, a message within `max_size` is refused<br>**waitress:** a body of exactly the maximum size is refused<br>**kombu:** a pool made smaller while in use stays above its limit |

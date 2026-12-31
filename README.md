@@ -154,10 +154,11 @@ def never_too_big():
 - [Writing a model](https://github.com/KyranTanDev/pyv/blob/main/docs/writing-models.md) and [every decorator, with examples](https://github.com/KyranTanDev/pyv/blob/main/docs/decorators.md)
 - [Async and threads](https://github.com/KyranTanDev/pyv/blob/main/docs/async-and-threads.md)
 - [Databases and APIs](https://github.com/KyranTanDev/pyv/blob/main/docs/outside-services.md)
-- [Checking code you already have](https://github.com/KyranTanDev/pyv/blob/main/docs/checking-real-code.md) and [finding bugs in libraries](https://github.com/KyranTanDev/pyv/blob/main/docs/finding-bugs.md)
+- [Modelling existing code](https://github.com/KyranTanDev/pyv/blob/main/docs/checking-real-code.md) and [finding bugs in libraries](https://github.com/KyranTanDev/pyv/blob/main/docs/finding-bugs.md)
 - [Command line](https://github.com/KyranTanDev/pyv/blob/main/docs/command-line.md) and [Python API](https://github.com/KyranTanDev/pyv/blob/main/docs/python-api.md)
 - [Troubleshooting](https://github.com/KyranTanDev/pyv/blob/main/docs/troubleshooting.md) and [limitations](https://github.com/KyranTanDev/pyv/blob/main/docs/limitations.md)
 - [Examples](https://github.com/KyranTanDev/pyv/tree/main/examples)
+- [Bugs found with pyv](https://github.com/KyranTanDev/pyv/blob/main/examples/bugs-found.md): 173 in 44 projects, each with a script that shows it
 
 For AI agents, [`llms.txt`](https://github.com/KyranTanDev/pyv/blob/main/docs/llms.txt) lists the complete reference.
 

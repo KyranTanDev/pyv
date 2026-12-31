@@ -133,8 +133,8 @@ forever are reported as a violation, with the line where each one waits.
   `--step-into` switches threads inside a package too: see
   [A race inside a library](finding-bugs.md#a-race-inside-a-library).
 - **Number of orders:** when a step has more than 2,000 distinct orders, only those with up to two
-  switches are run. `--max-switches` sets this limit for every step. Orders with one switch, which most
-  races need, are tried early.
+  switches are run. `--max-switches` sets this limit for every step. More than 10,000 orders within the
+  limit stop the run. Orders with one switch, which most races need, are tried early.
 - **Rules** are checked after the step, not between the operations of its threads.
 - **Exceptions** that end a thread are violations, including the model's own, unless allowed with
   [`@may_raise`](decorators.md#may_raise).
